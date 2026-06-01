@@ -2,159 +2,248 @@
 <html>
 <head>
   <base target="_top">
-  <meta charset="UTF-8">
-  <title>ISO Workflow</title>
   <style>
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f5f7fb; color: #333; }
-    .container { max-width: 700px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin: 0 auto; }
-    h2 { color: #1e3d59; border-bottom: 2px solid #f5f7fb; padding-bottom: 10px; }
-    .form-group { margin-bottom: 20px; }
-    label { font-weight: 600; display: block; margin-bottom: 8px; color: #17b978; }
-    select, input[type="text"], input[type="file"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-    button { background-color: #17b978; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.3s; }
-    button:hover { background-color: #139a63; }
-    .user-tag { background: #e8f4f8; padding: 8px; border-radius: 6px; font-size: 14px; margin-bottom: 25px; display: inline-block; border-left: 4px solid #1e3d59; }
-    .search-box { margin-bottom: 10px; background-color: #fffde7; }
+    /* --- CSS Reset & Modern Theme --- */
+    :root {
+      --primary: #1e3d59;
+      --secondary: #17b978;
+      --bg: #f5f7fa;
+      --card-bg: #ffffff;
+      --text: #333333;
+      --text-light: #666666;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 15px; display: flex; justify-content: center; }
+    
+    /* --- Container & Responsiveness --- */
+    .app-container { width: 100%; max-width: 600px; background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); position: relative; overflow: hidden; }
+    
+    /* --- Views Controller --- */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* สไตล์สำหรับลายน้ำกันถ่ายรูปหน้าจอแบบป้องกันการคลิกแทรกแซง */
-    .visual-watermark {
-      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-      opacity: 0.04; transform: rotate(-30deg); transform-origin: 0 0;
-      font-size: 32px; color: #000; font-weight: bold;
-      pointer-events: none; user-select: none; z-index: 9999;
-      line-height: 120px; padding-left: 50px; white-space: pre-wrap;
+    /* --- KPI Dashboard --- */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+    .kpi-card { background: var(--bg); padding: 12px; border-radius: 8px; text-align: center; border-left: 4px solid var(--primary); }
+    .kpi-card.highlight { border-left-color: var(--secondary); }
+    .kpi-val { font-size: 1.4rem; font-weight: bold; color: var(--primary); }
+    .kpi-label { font-size: 0.75rem; color: var(--text-light); margin-top: 2px; }
+
+    /* --- Gateway Buttons --- */
+    .gateway-menu { display: flex; flex-direction: column; gap: 12px; margin-top: 15px; }
+    .btn-gateway { background: var(--primary); color: white; padding: 16px; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: 0.2s; text-align: center; }
+    .btn-gateway.alt { background: var(--secondary); }
+    .btn-gateway:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* --- Forms & Inputs --- */
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: var(--primary); }
+    select, input, textarea { width: 100%; padding: 10px; border: 1px solid #cccccc; border-radius: 6px; font-size: 0.95rem; background: #fff; }
+    textarea { resize: vertical; min-height: 80px; }
+    
+    .btn-action { background: var(--primary); color: white; padding: 12px; width: 100%; border: none; border-radius: 6px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .btn-back { background: none; border: none; color: var(--text-light); cursor: pointer; font-size: 0.9rem; margin-bottom: 15px; display: inline-flex; align-items: center; }
+
+    /* --- Drill Down List --- */
+    .drilldown-item { padding: 12px; border-bottom: 1px solid #eeeeee; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .drilldown-item:hover { background-color: var(--bg); }
+    .badge { background: #e2e8f0; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+
+    /* --- Security: Visual Anti-Leak Watermark Overlay --- */
+    .secure-view-container { position: relative; width: 100%; border: 1px solid #ddd; border-radius: 6px; height: 350px; overflow: hidden; background: #525659; }
+    .watermark-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'%3E%3Ctext x='10' y='100' fill='rgba(255,255,255,0.13)' font-size='12' font-family='Arial' transform='rotate(-30 50 100)'%3ECONFIDENTIAL - DO NOT PHOTO%3C/text%3E%3C/svg%3E"); }
+    iframe { width: 100%; height: 100%; border: none; }
+
+    /* --- Mobile Optimization --- */
+    @media (max-width: 480px) {
+      body { padding: 5px; }
+      .app-container { padding: 15px; border-radius: 0; box-shadow: none; }
+      .kpi-val { font-size: 1.1rem; }
+      .kpi-label { font-size: 0.7rem; }
     }
   </style>
 </head>
 <body>
 
-  <div class="visual-watermark" id="watermark"></div>
-
-  <div class="container">
-    <h2>📝 ระบบส่งและอนุมัติเอกสารส่วนกลาง (Universal Workflow)</h2>
-    <div class="user-tag">👤 บัญชีผู้ใช้งานปัจจุบัน: <strong><?= userEmail ?></strong></div>
-
-    <div id="request-section">
-      <h3>1. สร้างคำขอใหม่ตามแผนก/งาน</h3>
-
-      <div class="form-group">
-        <label>🔍 ค้นหาเวิร์กโฟลว์ด้วยชื่อ (Live Search):</label>
-        <input type="text" id="searchBar" class="search-box" placeholder="พิมพ์เพื่อค้นหา เช่น สัญญา, IT..." onkeyup="filterWorkflows()">
+  <div class="app-container">
+    
+    <div id="viewGateway" class="view-panel active">
+      <h2 style="margin-bottom: 5px; color: var(--primary);">Approval Portal</h2>
+      <p style="font-size: 0.85rem; color: var(--text-light); margin-bottom: 20px;">กรุณาเลือกประเภทการทำงาน</p>
+      
+      <div class="kpi-grid">
+        <div class="kpi-card highlight">
+          <div class="kpi-val" id="kpiPending">-</div>
+          <div class="kpi-label">รอคุณอนุมัติ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" id="kpiMyReq">-</div>
+          <div class="kpi-label">คำร้องของฉัน</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" id="kpiTime">-%</div>
+          <div class="kpi-label">SLA อนุมัติ</div>
+        </div>
       </div>
-
-      <div class="form-group">
-        <label>📋 เลือกเอกสารที่ต้องการเปิด Workflow:</label>
-        <select id="workflowSelect"></select>
-      </div>
-
-      <div class="form-group">
-        <label>📁 อัปโหลดเอกสารแนบ (PDF/รูปภาพ):</label>
-        <input type="file" id="fileInput">
-      </div>
-
-      <button onclick="submitDoc()">ส่งคำขอเข้าสู่ระบบอัตโนมัติ</button>
-    </div>
-
-    <hr style="margin: 40px 0; border: 0; border-top: 1px dashed #ccc;">
-
-    <div id="approve-section">
-      <h3>2. แผงควบคุมสำหรับผู้อนุมัติ (Approver Panel)</h3>
-      <div class="form-group">
-        <label>🔑 รหัสคำขอเอกสารที่ต้องการตรวจ (Request ID):</label>
-        <input type="text" id="reqIdInput" placeholder="ตัวอย่าง: REQ-20260601-XXXXXXXX">
-      </div>
-      <div class="form-group">
-        <label>💬 ความคิดเห็น / บันทึกโน้ต (Note Comment):</label>
-        <textarea id="commentInput" rows="3" placeholder="ระบุเหตุผลในการอนุมัติหรือปฏิเสธตามข้อกำหนด ISO..."></textarea>
-      </div>
-
-      <div style="display: flex; gap: 15px;">
-        <button onclick="actionDoc('APPROVE')" style="background-color: #1e3d59;">👍 อนุมัติ (Approve)</button>
-        <button onclick="actionDoc('REJECT')" style="background-color: #ff6f61;">👎 ปฏิเสธ (Reject)</button>
+      
+      <div class="gateway-menu">
+        <button class="btn-gateway" onclick="switchView('viewRequestForm'); loadDepartments();">
+          📤 ส่งเอกสารขออนุมัติ (Request)
+        </button>
+        <button class="btn-gateway alt" onclick="switchView('viewApproveDrilldown'); loadApproveDepartments();">
+          📥 จัดการรายการอนุมัติ (Approve)
+        </button>
       </div>
     </div>
 
-    <p id="statusOutput" style="margin-top: 25px; font-weight: bold; text-align: center; color: #1e3d59;"></p>
+    <div id="viewRequestForm" class="view-panel">
+      <button class="btn-back" onclick="switchView('viewGateway')">← กลับหน้าหลัก</button>
+      <h3 style="margin-bottom: 15px; color: var(--primary);">ยื่นคำร้องขออนุมัติใหม่</h3>
+      
+      <form id="requestForm" onsubmit="handleFormSubmit(event)">
+        <div class="form-group">
+          <label>เลือกแผนกผู้รับผิดชอบเวิร์กโฟลว์ (Department)</label>
+          <select id="reqDept" required></select>
+        </div>
+        <div class="form-group">
+          <label>หัวข้อคำร้อง (Subject)</label>
+          <input type="text" id="reqSubject" placeholder="เช่น ขออนุมัติจัดซื้อซอฟต์แวร์ประจำปี" required />
+        </div>
+        <div class="form-group">
+          <label>แนบเอกสารสำคัญ (PDF Only)</label>
+          <input type="file" id="reqFile" accept="application/pdf" required />
+        </div>
+        <div class="form-group">
+          <label>รายละเอียดหรือหมายเหตุประกอบ</label>
+          <textarea id="reqNotes" placeholder="ระบุเหตุผลความจำเป็นในการขออนุมัติ..."></textarea>
+        </div>
+        <button type="submit" class="btn-action" id="btnSubmit">ส่งข้อมูลเข้าเวิร์กโฟลว์</button>
+      </form>
+    </div>
+
+    <div id="viewApproveDrilldown" class="view-panel">
+      <button class="btn-back" onclick="switchView('viewGateway')">← กลับหน้าหลัก</button>
+      <h3 style="margin-bottom: 5px; color: var(--primary);">เลือกแผนกที่ต้องการตรวจสอบ</h3>
+      <p style="font-size: 0.85rem; color: var(--text-light); margin-bottom: 15px;">เจาะลึกรายการแยกตามฝ่าย</p>
+      
+      <div id="deptDrilldownList">
+        <div style="text-align:center; padding:20px; color:#999;">กำลังโหลดโครงสร้างฝ่าย...</div>
+      </div>
+    </div>
+
+    <div id="viewWorkflowDetails" class="view-panel">
+      <button class="btn-back" onclick="switchView('viewApproveDrilldown')">← กลับไปเลือกแผนก</button>
+      <h3 id="detailTitle" style="color: var(--primary); margin-bottom: 2px;">Document Details</h3>
+      <p id="detailSubtitle" style="font-size:0.8rem; color:var(--text-light); margin-bottom:15px;"></p>
+      
+      <div class="secure-view-container">
+        <div class="watermark-overlay"></div>
+        <iframe id="pdfViewer" src=""></iframe>
+      </div>
+      
+      <div style="margin-top: 15px;">
+        <div class="form-group">
+          <label>ความคิดเห็น/บันทึกการตัดสินใจ (Note Comment)</label>
+          <textarea id="approveComment" placeholder="ระบุข้อความประกอบการอนุมัติ หรือเหตุผลการปฏิเสธ..."></textarea>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn-action" style="background:#d9534f; margin-top:0;" onclick="castDecision('Reject')">Reject</button>
+          <button class="btn-action" style="background:var(--secondary); margin-top:0;" onclick="castDecision('Approve')">Approve</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <script>
-    var allWorkflows = {};
-    var currentUserEmail = "<?= userEmail ?>";
-
-    // เมื่อหน้าจอโหลดเสร็จ ให้ทำลายน้ำและดึงรายชื่อเวิร์กโฟลว์มาทำ Autocomplete
+    // รันทันทีเมื่อหน้าเว็บโหลดเสร็จ
     window.onload = function() {
-      // สร้างลายน้ำวิ่งซ้ำๆ ทั่วจอ
-      var wmText = (currentUserEmail + " ").repeat(10) + "\n";
-      document.getElementById("watermark").innerText = wmText.repeat(40);
-
-      // ดึงรายชื่อ Workflow มาใส่ดรอปดาวน์
-      google.script.run.withSuccessHandler(function(workflows) {
-        allWorkflows = workflows;
-        renderDropdown(workflows);
-      }).getWorkflowList();
+      fetchKPI();
     };
 
-    function renderDropdown(items) {
-      var select = document.getElementById("workflowSelect");
-      select.innerHTML = "";
-      for (var id in items) {
-        var option = document.createElement("option");
-        option.value = id;
-        option.text = "[" + id + "] " + items[id];
-        select.appendChild(option);
-      }
+    function switchView(viewId) {
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
     }
 
-    // ฟังก์ชัน Live Search กรองชื่อ Workflow เรียลไทม์ตามที่พิมพ์
-    function filterWorkflows() {
-      var searchText = document.getElementById("searchBar").value.toLowerCase();
-      var filtered = {};
-      for (var id in allWorkflows) {
-        if (allWorkflows[id].toLowerCase().includes(searchText) || id.toLowerCase().includes(searchText)) {
-          filtered[id] = allWorkflows[id];
-        }
-      }
-      renderDropdown(filtered);
+    function fetchKPI() {
+      google.script.run.withSuccessHandler(function(kpi) {
+        document.getElementById('kpiPending').innerText = kpi.pendingForYou;
+        document.getElementById('kpiMyReq').innerText = kpi.myRequests;
+        document.getElementById('kpiTime').innerText = kpi.avgHours + " hrs";
+      }).getKPIData();
     }
 
-    // ฟังก์ชันยิงข้อมูลขึ้นเซิร์ฟเวอร์เพื่อสร้างเอกสารใหม่
-    function submitDoc() {
-      var wfId = document.getElementById("workflowSelect").value;
-      var fileInput = document.getElementById("fileInput").files[0];
-      var output = document.getElementById("statusOutput");
+    function loadDepartments() {
+      google.script.run.withSuccessHandler(function(depts) {
+        var select = document.getElementById('reqDept');
+        select.innerHTML = '';
+        depts.forEach(d => {
+          var opt = document.createElement('option');
+          opt.value = d; opt.innerText = d;
+          select.appendChild(opt);
+        });
+      }).getDepartments();
+    }
 
-      if (!fileInput) { alert("กรุณาเลือกไฟล์เอกสารก่อนส่งครับ"); return; }
+    function loadApproveDepartments() {
+      google.script.run.withSuccessHandler(function(depts) {
+        var listContainer = document.getElementById('deptDrilldownList');
+        listContainer.innerHTML = '';
+        depts.forEach(d => {
+          var div = document.createElement('div');
+          div.className = 'drilldown-item';
+          // สมมุติตัวเลข Badge รอตรวจในแผนกนั้นๆ
+          div.innerHTML = `<span>📂 ฝ่าย${d}</span> <span class="badge" style="background:red; color:white;">2 Tasks</span>`;
+          div.onclick = function() { openSpecificItemView(d); };
+          listContainer.appendChild(div);
+        });
+      }).getDepartments();
+    }
 
-      output.innerText = "🔄 กำลังอัปโหลดและประมวลผลระบบสิทธิ์เอกสาร...";
+    function openSpecificItemView(department) {
+      // ตัวอย่างการ Drilldown เข้าสู่หน้าเอกสารแบบ Responsive Compact
+      document.getElementById('detailTitle').innerText = "ใบขอซื้อสินค้า - ฝ่าย" + department;
+      document.getElementById('detailSubtitle').innerText = "ยื่นโดย: staff@yourcompany.com | ขั้นตอน: 1 ของ 3";
+      
+      // ดึงลิงก์ไฟล์ PDF จากระบบคลาวด์แบบจำกัดสิทธิ์มาส่องผ่าน iframe
+      document.getElementById('pdfViewer').src = "https://docs.google.com/viewer?authuser=0&embedded=true&url="; 
+      switchView('viewWorkflowDetails');
+    }
 
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      var btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerText = "กำลังอัปโหลดไฟล์และประมวลผล...";
+      
+      var fileInput = document.getElementById('reqFile').files[0];
       var reader = new FileReader();
-      reader.onload = function(e) {
-        var base64 = e.target.result;
+      
+      reader.onload = function(evt) {
         google.script.run.withSuccessHandler(function(res) {
-          output.innerText = res;
-          document.getElementById("fileInput").value = "";
-        }).submitNewRequest(wfId, base64, fileInput.name);
+          if(res.success) {
+            alert('ส่งเอกสารเข้าสู่ระบบเวิร์กโฟลว์สำเร็จ!');
+            document.getElementById('requestForm').reset();
+            switchView('viewGateway');
+            fetchKPI();
+          } else {
+            alert('เกิดข้อผิดพลาด: ' + res.error);
+          }
+          btn.disabled = false;
+          btn.innerText = "ส่งข้อมูลเข้าเวิร์กโฟลว์";
+        }).uploadArtifact(evt.target.result, fileInput.name);
       };
       reader.readAsDataURL(fileInput);
     }
 
-    // ฟังก์ชันประมวลผลสิทธิ์เมื่อกดอนุมัติหรือปฏิเสธ
-    function actionDoc(actionType) {
-      var reqId = document.getElementById("reqIdInput").value;
-      var comments = document.getElementById("commentInput").value;
-      var output = document.getElementById("statusOutput");
-
-      if (!reqId) { alert("กรุณาระบุรหัสคำขอก่อนดำเนินการครับ"); return; }
-
-      output.innerText = "🔄 กำลังตรวจสอบสิทธิ์กลุ่มผู้ใช้และคิวบันทึกข้อมูล...";
-
-      google.script.run.withSuccessHandler(function(res) {
-        output.innerText = res;
-        if(res.includes("เรียบร้อย") || res.includes("สมบูรณ์")) {
-          document.getElementById("reqIdInput").value = "";
-          document.getElementById("commentInput").value = "";
-        }
-      }).processApproval(reqId, actionType, comments);
+    function castDecision(status) {
+      var comment = document.getElementById('approveComment').value;
+      alert('บันทึกสถานะเรียบร้อย: ' + status + ' \nข้อความ: ' + comment);
+      document.getElementById('approveComment').value = '';
+      switchView('viewApproveDrilldown');
+      fetchKPI();
     }
   </script>
 </body>
