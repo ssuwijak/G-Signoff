@@ -1,0 +1,29 @@
+# Google Apps Script (clasp) credentials and configuration
+# CRITICAL: This file contains your personal OAuth tokens. NEVER commit it!
+.clasprc.json
+
+# Optional: Ignore if you want to reuse the repo across different script IDs
+# .clasp.json
+
+# Dependencies and package managers
+node_modules/
+jspm_packages/
+web_modules/
+
+# Local build / build output folders (if using Webpack, TypeScript, etc.)
+dist/
+build/
+out/
+
+# Logs and runtime files
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# System and IDE specific files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <title>ISO Workflow</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f5f7fb; color: #333; }
+    .container { max-width: 700px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin: 0 auto; }
+    h2 { color: #1e3d59; border-bottom: 2px solid #f5f7fb; padding-bottom: 10px; }
+    .form-group { margin-bottom: 20px; }
+    label { font-weight: 600; display: block; margin-bottom: 8px; color: #17b978; }
+    select, input[type="text"], input[type="file"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    button { background-color: #17b978; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.3s; }
+    button:hover { background-color: #139a63; }
+    .user-tag { background: #e8f4f8; padding: 8px; border-radius: 6px; font-size: 14px; margin-bottom: 25px; display: inline-block; border-left: 4px solid #1e3d59; }
+    .search-box { margin-bottom: 10px; background-color: #fffde7; }
+
+    /* สไตล์สำหรับลายน้ำกันถ่ายรูปหน้าจอแบบป้องกันการคลิกแทรกแซง */
+    .visual-watermark {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      opacity: 0.04; transform: rotate(-30deg); transform-origin: 0 0;
+      font-size: 32px; color: #000; font-weight: bold;
+      pointer-events: none; user-select: none; z-index: 9999;
+      line-height: 120px; padding-left: 50px; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="visual-watermark" id="watermark"></div>
+
+  <div class="container">
+    <h2>📝 ระบบส่งและอนุมัติเอกสารส่วนกลาง (Universal Workflow)</h2>
+    <div class="user-tag">👤 บัญชีผู้ใช้งานปัจจุบัน: <strong><?= userEmail ?></strong></div>
+
+    <div id="request-section">
+      <h3>1. สร้างคำขอใหม่ตามแผนก/งาน</h3>
+
+      <div class="form-group">
+        <label>🔍 ค้นหาเวิร์กโฟลว์ด้วยชื่อ (Live Search):</label>
+        <input type="text" id="searchBar" class="search-box" placeholder="พิมพ์เพื่อค้นหา เช่น สัญญา, IT..." onkeyup="filterWorkflows()">
+      </div>
+
+      <div class="form-group">
+        <label>📋 เลือกเอกสารที่ต้องการเปิด Workflow:</label>
+        <select id="workflowSelect"></select>
+      </div>
+
+      <div class="form-group">
+        <label>📁 อัปโหลดเอกสารแนบ (PDF/รูปภาพ):</label>
+        <input type="file" id="fileInput">
+      </div>
+
+      <button onclick="submitDoc()">ส่งคำขอเข้าสู่ระบบอัตโนมัติ</button>
+    </div>
+
+    <hr style="margin: 40px 0; border: 0; border-top: 1px dashed #ccc;">
+
+    <div id="approve-section">
+      <h3>2. แผงควบคุมสำหรับผู้อนุมัติ (Approver Panel)</h3>
+      <div class="form-group">
+        <label>🔑 รหัสคำขอเอกสารที่ต้องการตรวจ (Request ID):</label>
+        <input type="text" id="reqIdInput" placeholder="ตัวอย่าง: REQ-20260601-XXXXXXXX">
+      </div>
+      <div class="form-group">
+        <label>💬 ความคิดเห็น / บันทึกโน้ต (Note Comment):</label>
+        <textarea id="commentInput" rows="3" placeholder="ระบุเหตุผลในการอนุมัติหรือปฏิเสธตามข้อกำหนด ISO..."></textarea>
+      </div>
+
+      <div style="display: flex; gap: 15px;">
+        <button onclick="actionDoc('APPROVE')" style="background-color: #1e3d59;">👍 อนุมัติ (Approve)</button>
+        <button onclick="actionDoc('REJECT')" style="background-color: #ff6f61;">👎 ปฏิเสธ (Reject)</button>
+      </div>
+    </div>
+
+    <p id="statusOutput" style="margin-top: 25px; font-weight: bold; text-align: center; color: #1e3d59;"></p>
+  </div>
+
+  <script>
+    var allWorkflows = {};
+    var currentUserEmail = "<?= userEmail ?>";
+
+    // เมื่อหน้าจอโหลดเสร็จ ให้ทำลายน้ำและดึงรายชื่อเวิร์กโฟลว์มาทำ Autocomplete
+    window.onload = function() {
+      // สร้างลายน้ำวิ่งซ้ำๆ ทั่วจอ
+      var wmText = (currentUserEmail + " ").repeat(10) + "\n";
+      document.getElementById("watermark").innerText = wmText.repeat(40);
+
+      // ดึงรายชื่อ Workflow มาใส่ดรอปดาวน์
+      google.script.run.withSuccessHandler(function(workflows) {
+        allWorkflows = workflows;
+        renderDropdown(workflows);
+      }).getWorkflowList();
+    };
+
+    function renderDropdown(items) {
+      var select = document.getElementById("workflowSelect");
+      select.innerHTML = "";
+      for (var id in items) {
+        var option = document.createElement("option");
+        option.value = id;
+        option.text = "[" + id + "] " + items[id];
+        select.appendChild(option);
+      }
+    }
+
+    // ฟังก์ชัน Live Search กรองชื่อ Workflow เรียลไทม์ตามที่พิมพ์
+    function filterWorkflows() {
+      var searchText = document.getElementById("searchBar").value.toLowerCase();
+      var filtered = {};
+      for (var id in allWorkflows) {
+        if (allWorkflows[id].toLowerCase().includes(searchText) || id.toLowerCase().includes(searchText)) {
+          filtered[id] = allWorkflows[id];
+        }
+      }
+      renderDropdown(filtered);
+    }
+
+    // ฟังก์ชันยิงข้อมูลขึ้นเซิร์ฟเวอร์เพื่อสร้างเอกสารใหม่
+    function submitDoc() {
+      var wfId = document.getElementById("workflowSelect").value;
+      var fileInput = document.getElementById("fileInput").files[0];
+      var output = document.getElementById("statusOutput");
+
+      if (!fileInput) { alert("กรุณาเลือกไฟล์เอกสารก่อนส่งครับ"); return; }
+
+      output.innerText = "🔄 กำลังอัปโหลดและประมวลผลระบบสิทธิ์เอกสาร...";
+
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var base64 = e.target.result;
+        google.script.run.withSuccessHandler(function(res) {
+          output.innerText = res;
+          document.getElementById("fileInput").value = "";
+        }).submitNewRequest(wfId, base64, fileInput.name);
+      };
+      reader.readAsDataURL(fileInput);
+    }
+
+    // ฟังก์ชันประมวลผลสิทธิ์เมื่อกดอนุมัติหรือปฏิเสธ
+    function actionDoc(actionType) {
+      var reqId = document.getElementById("reqIdInput").value;
+      var comments = document.getElementById("commentInput").value;
+      var output = document.getElementById("statusOutput");
+
+      if (!reqId) { alert("กรุณาระบุรหัสคำขอก่อนดำเนินการครับ"); return; }
+
+      output.innerText = "🔄 กำลังตรวจสอบสิทธิ์กลุ่มผู้ใช้และคิวบันทึกข้อมูล...";
+
+      google.script.run.withSuccessHandler(function(res) {
+        output.innerText = res;
+        if(res.includes("เรียบร้อย") || res.includes("สมบูรณ์")) {
+          document.getElementById("reqIdInput").value = "";
+          document.getElementById("commentInput").value = "";
+        }
+      }).processApproval(reqId, actionType, comments);
+    }
+  </script>
+</body>
+</html>

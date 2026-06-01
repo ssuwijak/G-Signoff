@@ -1,0 +1,8 @@
+# Ignore everything by default
+**/*
+
+# Keep only the code files you want to push
+!appsscript.json
+!**/*.js
+!**/*.gs
+!**/*.html
